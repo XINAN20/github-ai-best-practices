@@ -1,0 +1,78 @@
+# GitHub Actions最佳实践工作流模板
+name: AI协作最佳实践工作流
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'  # 每6小时运行一次
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# 最小必要权限
+permissions:
+  contents: write  # 推送代码
+  pages: write     # 部署文档
+  id-token: write  # OIDC认证
+
+jobs:
+  best-practice-demo:
+    runs-on: ubuntu-latest
+    environment: production
+    
+    steps:
+    - name: 检出代码（使用安全方式）
+      uses: actions/checkout@v3
+      with:
+        # 使用GITHUB_TOKEN，不要硬编码其他Token
+        token: \${{ secrets.GITHUB_TOKEN }}
+        
+    - name: 安全检查（示例）
+      run: |
+        echo "=== 安全检查 ==="
+        # 检查是否包含敏感信息
+        if grep -r "EXAMPLE_TOKEN_" .; then
+          echo "❌ 发现可能的敏感信息"
+          exit 1
+        fi
+        echo "✅ 安全检查通过"
+        
+    - name: 配置Git（使用Actions身份）
+      run: |
+        git config --global user.name "GitHub Actions Bot"
+        git config --global user.email "actions@github.com"
+        
+    - name: 自动生成文档
+      run: |
+        # 示例：生成更新日志
+        echo "# 自动更新 - \$(date)" >> auto-update.md
+        echo "更新时间: \$(date)" >> auto-update.md
+        echo "运行ID: \${{ github.run_id }}" >> auto-update.md
+        
+    - name: 安全提交
+      run: |
+        # 检查是否有更改
+        if git diff --quiet && git diff --cached --quiet; then
+          echo "没有需要提交的更改"
+        else
+          # 安全提交，不包含敏感信息
+          git add .
+          git commit -m "🔒 [安全自动化] 更新 - \$(date '+%Y-%m-%d %H:%M')"
+          git push
+        fi
+        
+    - name: 生成报告
+      run: |
+        echo "=== 工作流执行报告 ==="
+        echo "执行时间: \$(date)"
+        echo "仓库: \${{ github.repository }}"
+        echo "触发方式: \${{ github.event_name }}"
+        echo "提交: \${{ github.sha }}"
+        echo "状态: ✅ 安全执行完成"
+        
+    - name: 部署到GitHub Pages（可选）
+      if: success()
+      uses: peaceiris/actions-gh-pages@v3
+      with:
+        github_token: \${{ secrets.GITHUB_TOKEN }}
+        publish_dir: ./docs
+        # 使用安全配置，不暴露敏感信息
